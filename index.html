@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Atelier Secret — Пошаговая анонимная открытка</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #080c14;
+      --surface: #0f1726;
+      --surface-2: #162238;
+      --border: rgba(226, 194, 117, 0.28);
+      --accent: #e2c275;
+      --accent-soft: #f7e6b7;
+      --ink: #f5f6f8;
+      --muted: #9aa7bd;
+      --danger: #fb7185;
+      --r-card: 28px;
+      --r-input: 14px;
+      --shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+    }
+
+    [data-theme="emerald"] {
+      --bg: #06120f;
+      --surface: #0c221d;
+      --surface-2: #13332c;
+      --border: rgba(110, 231, 183, 0.3);
+      --accent: #6ee7b7;
+      --accent-soft: #d1fae5;
+    }
+
+    [data-theme="velvet"] {
+      --bg: #13070e;
+      --surface: #230e19;
+      --surface-2: #341526;
+      --border: rgba(249, 168, 212, 0.32);
+      --accent: #f472b6;
+      --accent-soft: #fce7f3;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(1100px 580px at 50% -12%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 65%),
+        radial-gradient(600px 420px at 88% 85%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+        var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    canvas#stars {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    canvas#fx {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 80;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(16px);
+      background: color-mix(in srgb, var(--bg) 74%, transparent);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .topbar-inner {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .brand-gem {
+      width: 34px; height: 34px; border-radius: 11px;
+      display: grid; place-items: center;
+      background: linear-gradient(135deg, var(--accent), var(--accent-soft));
+      color: #0a101b; font-family: 'Cormorant Garamond', serif; font-weight: 700; font-size: 19px;
+      box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 35%, transparent);
+    }
+    .brand-name { font-size: 14px; font-weight: 600; letter-spacing: 0.2px; }
+    .brand-tag { font-size: 11px; color: var(--muted); }
+
+    .nav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .nav-btn {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--ink);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+    .nav-btn.active, .nav-btn:hover {
+      border-color: var(--border);
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      color: var(--accent-soft);
+    }
+
+    .container { position: relative; z-index: 1; max-width: 820px; margin: 0 auto; padding: 24px 16px 76px; }
+    .screen { display: none; animation: fadeSlide 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+    .screen.active { display: block; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(18px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .surface {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 35%),
+        color-mix(in srgb, var(--surface) 92%, transparent);
+      border: 1px solid var(--border);
+      border-radius: var(--r-card);
+      padding: clamp(20px, 5vw, 44px);
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .surface::before {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border-radius: calc(var(--r-card) - 10px);
+      border: 1px solid color-mix(in srgb, var(--accent) 14%, transparent);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--accent); font-weight: 600;
+    }
+    h1.display {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(32px, 7vw, 52px); line-height: 1.04; font-weight: 600;
+      color: var(--accent-soft); margin-top: 8px;
+    }
+    .subtitle { color: var(--muted); font-size: 14px; line-height: 1.6; margin-top: 10px; max-width: 60ch; }
+
+    .story-progress { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 24px; }
+    .seg { height: 3px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+    .seg > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent-soft)); transition: width 0.45s ease; }
+    .seg.done > i, .seg.active > i { width: 100%; }
+    .seg.active > i { box-shadow: 0 0 12px var(--accent); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 660px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .surface { border-radius: 22px; }
+    }
+
+    .field { margin-top: 16px; }
+    .field label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--accent-soft); margin-bottom: 7px; }
+    .field span.opt { color: var(--muted); font-weight: 400; }
+
+    input, textarea, select {
+      width: 100%; background: var(--surface-2); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: var(--r-input); padding: 13px 15px; color: var(--ink); font-size: 15px;
+      font-family: inherit; outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+    }
+    textarea { min-height: 116px; resize: vertical; line-height: 1.6; }
+
+    .drop {
+      margin-top: 8px; border: 1.5px dashed var(--border); border-radius: 20px;
+      padding: 22px; text-align: center; cursor: pointer; background: rgba(255, 255, 255, 0.02); transition: 0.2s ease;
+    }
+    .drop:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+
+    .thumbs { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+    .thumb { background: var(--surface-2); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; overflow: hidden; }
+    .thumb img { width: 100%; height: 132px; object-fit: cover; display: block; }
+    .thumb .p { padding: 9px; display: flex; flex-direction: column; gap: 7px; }
+    .thumb input { padding: 8px 10px; font-size: 12px; border-radius: 10px; }
+    .thumb .bar { display: flex; gap: 6px; }
+    .chip-btn {
+      flex: 1; background: transparent; border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--muted); border-radius: 9px; padding: 6px; font-size: 11px; cursor: pointer;
+    }
+    .chip-btn:hover { color: var(--ink); border-color: var(--accent); }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+    .btn {
+      border: none; border-radius: 15px; padding: 14px 22px; font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: transform 0.15s ease, box-shadow 0.2s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-gold {
+      flex: 1 1 200px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-soft));
+      color: #0a101b;
+      box-shadow: 0 14px 32px color-mix(in srgb, var(--accent) 28%, transparent);
+    }
+    .btn-ghost { background: var(--surface-2); color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.14); }
+
+    .step-panel { display: none; animation: fadeSlide 0.42s ease; }
+    .step-panel.active { display: block; }
+
+    .photo-frame {
+      margin-top: 20px; border-radius: 22px; overflow: hidden;
+      border: 1px solid var(--border); background: var(--surface-2); box-shadow: 0 20px 48px rgba(0, 0, 0, 0.4);
+    }
+    .photo-frame img { width: 100%; max-height: 460px; object-fit: cover; display: block; }
+    .photo-meta {
+      padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .photo-cap { font-size: 15px; color: var(--ink); }
+    .photo-idx { font-size: 12px; color: var(--accent); white-space: nowrap; }
+
+    .letter-quote {
+      margin-top: 20px; font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(23px, 4vw, 31px); line-height: 1.45; color: var(--ink); white-space: pre-wrap;
+    }
+    .letter-sign {
+      margin-top: 24px; font-family: 'Cormorant Garamond', Georgia, serif;
+      font-style: italic; font-size: 24px; color: var(--accent-soft);
+    }
+
+    .invite-card {
+      margin-top: 20px; padding: 24px; border-radius: 22px;
+      background: radial-gradient(400px 180px at 50% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent), var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .invite-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 30px; color: var(--accent-soft); margin-top: 6px; }
+    .invite-body { margin-top: 12px; font-size: 16px; line-height: 1.7; white-space: pre-wrap; }
+
+    .audio-bar {
+      display: none; margin-top: 18px; padding: 12px 16px; border-radius: 16px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+
+    .step-footer {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      margin-top: 24px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .step-label { font-size: 12px; color: var(--muted); }
+
+    .lock-wrap { max-width: 460px; margin: 18px auto; text-align: center; }
+    .hint-box {
+      margin: 18px 0; padding: 13px 16px; border-radius: 14px; text-align: left; font-size: 13px;
+      color: var(--accent-soft); background: color-mix(in srgb, var(--accent) 11%, transparent); border-left: 3px solid var(--accent);
+    }
+    .err { color: var(--danger); font-size: 13px; min-height: 20px; margin-top: 8px; }
+    .shake { animation: shake 0.34s ease; }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+
+    /* 3D Конверт */
+    .stage { display: flex; flex-direction: column; align-items: center; padding: 38px 0 24px; perspective: 1400px; }
+    .env {
+      position: relative; width: min(340px, 88vw); height: 218px; border-radius: 18px;
+      background: linear-gradient(155deg, var(--surface-2), var(--surface));
+      border: 1px solid var(--border); box-shadow: var(--shadow), 0 0 60px color-mix(in srgb, var(--accent) 16%, transparent);
+      cursor: pointer; transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
+      animation: floatEnv 4.2s ease-in-out infinite;
+    }
+    .env:hover { transform: translateY(-6px) rotateX(6deg) rotateY(-4deg); }
+    .env.open { animation: none; transform: translateY(10px) scale(1.02); }
+    @keyframes floatEnv {
+      0%, 100% { transform: translateY(0px) rotateX(2deg); }
+      50% { transform: translateY(-8px) rotateX(5deg); }
+    }
+    .env-paper {
+      position: absolute; left: 16px; right: 16px; bottom: 14px; height: 146px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, var(--accent-soft), #e8d7b0);
+      color: #171c26; padding: 14px; display: flex; flex-direction: column; justify-content: flex-start;
+      transform: translateY(0); transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.25s;
+      z-index: 2; box-shadow: 0 10px 26px rgba(0,0,0,0.28);
+      font-family: 'Cormorant Garamond', serif; font-size: 18px; font-weight: 600;
+    }
+    .env.open .env-paper { transform: translateY(-68px); }
+    .env-pocket {
+      position: absolute; inset: 0; border-radius: 18px;
+      background: linear-gradient(165deg, color-mix(in srgb, var(--surface-2) 86%, var(--accent) 14%), var(--surface));
+      clip-path: polygon(0 38%, 50% 68%, 100% 38%, 100% 100%, 0 100%);
+      z-index: 3; border: 1px solid var(--border);
+    }
+    .env-flap {
+      position: absolute; inset: 0 0 auto 0; height: 122px;
+      background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 78%, var(--accent) 22%), var(--surface));
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      transform-origin: top center;
+      transform-style: preserve-3d;
+      backface-visibility: hidden;
+      transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 4;
+    }
+    .env.open .env-flap { transform: rotateX(180deg); z-index: 1; }
+    .seal {
+      position: absolute; top: 92px; left: 50%; transform: translateX(-50%);
+      width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
+      background: radial-gradient(circle at 30% 30%, var(--accent-soft), var(--accent));
+      color: #0a101b; font-weight: 700; font-size: 22px; z-index: 5;
+      box-shadow: 0 0 32px color-mix(in srgb, var(--accent) 75%, transparent);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .env.open .seal { opacity: 0; transform: translateX(-50%) scale(0.6); pointer-events: none; }
+
+    .archive-list { display: grid; gap: 12px; margin-top: 18px; }
+    .archive-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 15px 18px; border-radius: 16px; background: var(--surface-2); border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .archive-item small { color: var(--muted); display: block; margin-top: 3px; }
+
+    .toast {
+      position: fixed; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--surface-2); color: var(--accent-soft); border: 1px solid var(--border);
+      padding: 10px 18px; border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none;
+      transition: 0.25s ease; z-index: 90;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<canvas id="fx"></canvas>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand" onclick="go('#/create')">
+      <div class="brand-gem">✦</div>
+      <div>
+        <div class="brand-name">Atelier Secret</div>
+        <div class="brand-tag">Пошаговые анонимные открытки</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav-btn" data-nav="create" onclick="go('#/create')">Конструктор</button>
+      <button class="nav-btn" data-nav="archive" onclick="go('#/archive')">Архив</button>
+      <div id="topbar-audio" style="display:none; align-items:center; gap:6px;">
+        <button class="nav-btn" id="topbar-audio-btn" onclick="toggleCardAudio()">♪ Пауза</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <section id="screen-create" class="screen surface">
+    <div class="eyebrow">Анонимно • Пошаговый сценарий</div>
+    <h1 class="display">Создать историю в конверте</h1>
+    <p class="subtitle">Получатель откроет конверт по коду и сам пройдёт 4 акта: кадры памяти → письмо → приглашение или бонус → анонимный ответ.</p>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="f-to">Кому</label>
+        <input id="f-to" placeholder="Напр. Любимому мужу" />
+      </div>
+      <div class="field">
+        <label for="f-theme">Палитра</label>
+        <select id="f-theme">
+          <option value="gold">Полночь и золото</option>
+          <option value="emerald">Изумруд и мята</option>
+          <option value="velvet">Бархат и роза</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="f-title">Заголовок поздравления</label>
+      <input id="f-title" placeholder="Напр. С Днём Рождения, опора нашей семьи" />
+    </div>
+
+    <div class="field">
+      <label for="f-message">Акт 2 — Поздравление / письмо</label>
+      <textarea id="f-message" placeholder="Напишите тёплые слова от первого лица..."></textarea>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="f-invite-kind">Акт 3 — Формат финала</label>
+        <select id="f-invite-kind">
+          <option value="invite">Приглашение куда-то</option>
+          <option value="coupon">Персональный купон</option>
+          <option value="wish">Капсула желания</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-from">Подпись <span class="opt">пусто = Анонимно</span></label>
+        <input id="f-from" placeholder="Напр. Твоя жена" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="f-invite-text">Текст приглашения / купона / желания</label>
+      <input id="f-invite-text" placeholder="Напр. Вечером ждёт столик в любимом месте — без дел и спешки" />
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="f-code">Секретный код *</label>
+        <input id="f-code" placeholder="Напр. 2512" />
+      </div>
+      <div class="field">
+        <label for="f-hint">Подсказка к коду</label>
+        <input id="f-hint" placeholder="Напр. День и месяц события" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="f-audio">Фоновая музыка <span class="opt" id="audio-status">MP3 / WAV / OGG • локально в архиве</span></label>
+      <input id="f-audio" type="file" accept="audio/*" />
+    </div>
+
+    <div class="field">
+      <label>Акт 1 — Фотографии <span class="opt" id="photo-count">0 / 6</span></label>
+      <div class="drop" onclick="document.getElementById('f-photos').click()">
+        <strong>Добавить фотографии</strong>
+        <div class="subtitle" style="margin-top:4px; font-size:12px;">Автосжатие в браузере • подписи и порядок кадров настраиваются ниже</div>
+      </div>
+      <input id="f-photos" type="file" accept="image/*" multiple hidden />
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-gold" onclick="createCard()">Собрать открытку и ссылку</button>
+    </div>
+
+    <div id="share-box" class="invite-card" style="display:none;">
+      <div class="eyebrow">Ссылка готова</div>
+      <div id="share-url" style="margin-top:8px; font-size:12px; color:var(--muted); word-break:break-all;"></div>
+      <div class="actions" style="margin-top:14px;">
+        <button class="btn btn-ghost" onclick="copyShare()">Скопировать</button>
+        <button class="btn btn-gold" onclick="previewShare()">Пройти как получатель</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-archive" class="screen surface">
+    <div class="eyebrow">Локальное хранилище</div>
+    <h1 class="display">Мои открытки</h1>
+    <p class="subtitle">Карточки с фотографиями и музыкой хранятся в IndexedDB этого браузера.</p>
+    <div id="archive-list" class="archive-list"></div>
+  </section>
+
+  <section id="screen-view" class="screen">
+    <div id="view-lock" class="surface lock-wrap">
+      <div class="eyebrow">Защищённое послание</div>
+      <h1 class="display" id="lock-to" style="font-size:36px;">Для вас</h1>
+      <p class="subtitle" style="margin:8px auto 0;">Введите код, чтобы открыть конверт.</p>
+      <div id="lock-hint" class="hint-box" style="display:none;"></div>
+      <div class="field">
+        <input id="code-input" type="password" placeholder="Введите код" style="text-align:center; letter-spacing:4px;" />
+      </div>
+      <div id="code-err" class="err"></div>
+      <div class="actions">
+        <button class="btn btn-gold" onclick="unlock()">Подтвердить код</button>
+      </div>
+    </div>
+
+    <div id="view-envelope" style="display:none; text-align:center;">
+      <div class="eyebrow">Код принят</div>
+      <h1 class="display" id="env-to">Для вас</h1>
+      <p class="subtitle" style="margin:8px auto 0;">Нажмите на печать, чтобы начать историю</p>
+      <div class="stage">
+        <div class="env" id="env" onclick="openEnvelope()">
+          <div class="env-paper" id="env-paper-title">Послание для вас</div>
+          <div class="env-flap"></div>
+          <div class="env-pocket"></div>
+          <div class="seal">✦</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="view-story" class="surface" style="display:none;">
+      <div class="story-progress" id="progress">
+        <div class="seg"><i></i></div>
+        <div class="seg"><i></i></div>
+        <div class="seg"><i></i></div>
+        <div class="seg"><i></i></div>
+      </div>
+
+      <div class="step-panel" data-step="0">
+        <div class="eyebrow">Акт 1 из 4 • Кадры памяти</div>
+        <h1 class="display">С чего всё начиналось</h1>
+        <div id="s1-empty" class="subtitle" style="display:none;">К этой открытке не добавили фото — нажмите «Дальше», чтобы прочесть письмо.</div>
+        <div id="s1-stage" class="photo-frame" style="display:none;">
+          <img id="s1-img" alt="Кадр" />
+          <div class="photo-meta">
+            <div class="photo-cap" id="s1-cap"></div>
+            <div class="photo-idx" id="s1-idx"></div>
+          </div>
+        </div>
+        <div class="actions" id="s1-photo-nav" style="display:none; margin-top:14px;">
+          <button class="btn btn-ghost" onclick="prevPhoto()">← Предыдущее фото</button>
+          <button class="btn btn-ghost" onclick="nextPhoto()">Следующее фото →</button>
+        </div>
+      </div>
+
+      <div class="step-panel" data-step="1">
+        <div class="eyebrow">Акт 2 из 4 • Главные слова</div>
+        <h1 class="display" id="s2-title"></h1>
+        <div class="letter-quote" id="s2-message"></div>
+        <div class="letter-sign" id="s2-sig"></div>
+      </div>
+
+      <div class="step-panel" data-step="2">
+        <div class="eyebrow">Акт 3 из 4 • Продолжение вечера</div>
+        <h1 class="display">Маленький финал</h1>
+        <div class="invite-card">
+          <div class="eyebrow" id="s3-kind"></div>
+          <div class="invite-title" id="s3-heading"></div>
+          <div class="invite-body" id="s3-text"></div>
+          <div class="actions" style="margin-top:18px;">
+            <button class="btn btn-ghost" onclick="burst()">Салют ✨</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-panel" data-step="3">
+        <div class="eyebrow">Акт 4 из 4 • Обратная связь</div>
+        <h1 class="display">Оставить анонимный ответ</h1>
+        <p class="subtitle">Ответ не уходит на сервер — создаётся зашифрованная ссылка, которую можно переслать отправителю.</p>
+        <div class="field">
+          <textarea id="reply-input" placeholder="Напишите пару слов в ответ..."></textarea>
+        </div>
+        <div class="actions">
+          <button class="btn btn-gold" onclick="buildReply()">Создать ссылку-ответ</button>
+        </div>
+        <div id="reply-link" style="margin-top:12px; font-size:12px; color:var(--muted); word-break:break-all;"></div>
+      </div>
+
+      <div class="audio-bar" id="card-audio-bar">
+        <span id="card-audio-label" style="font-size:13px; color:var(--accent-soft);">♪ Музыка к открытке</span>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="nav-btn" id="card-audio-btn" onclick="toggleCardAudio()">Пауза</button>
+          <label class="nav-btn" style="cursor:pointer; margin:0;">
+            Заменить MP3
+            <input type="file" accept="audio/*" hidden onchange="pickCardAudio(this)" />
+          </label>
+        </div>
+      </div>
+
+      <div class="step-footer">
+        <button class="btn btn-ghost" id="btn-prev" onclick="prevStep()">← Назад</button>
+        <span class="step-label" id="step-counter">Шаг 1 / 4</span>
+        <button class="btn btn-gold" style="flex:0 0 auto;" id="btn-next" onclick="nextStep()">Дальше →</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const DEFAULT_CARD_AUDIO = '';
+  const MAX_PHOTOS = 6;
+  const MAX_AUDIO_MB = 15;
+
+  let draftPhotos = [];
+  let draftAudio = null;
+  let cardData = null;
+  let photoCursor = 0;
+  let stepCursor = 0;
+  let shareUrl = '';
+  let cardAudio = null;
+  let audioFade = null;
+  let tempAudioUrl = null;
+
+  function openDB() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('atelier_step_db', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('cards', { keyPath: 'id' });
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  async function dbPut(c) {
+    const db = await openDB();
+    return new Promise((res, rej) => {
+      const tx = db.transaction('cards', 'readwrite');
+      tx.objectStore('cards').put(c);
+      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    });
+  }
+  async function dbGet(id) {
+    const db = await openDB();
+    return new Promise((res, rej) => {
+      const r = db.transaction('cards', 'readonly').objectStore('cards').get(id);
+      r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error);
+    });
+  }
+  async function dbAll() {
+    const db = await openDB();
+    return new Promise((res, rej) => {
+      const r = db.transaction('cards', 'readonly').objectStore('cards').getAll();
+      r.onsuccess = () => res(r.result || []); r.onerror = () => rej(r.error);
+    });
+  }
+  async function dbDel(id) {
+    const db = await openDB();
+    return new Promise((res, rej) => {
+      const tx = db.transaction('cards', 'readwrite');
+      tx.objectStore('cards').delete(id);
+      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    });
+  }
+
+  function toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._id);
+    toast._id = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+  function applyTheme(theme) { document.documentElement.setAttribute('data-theme', theme || 'gold'); }
+  function enc(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
+  function dec(s) { return JSON.parse(decodeURIComponent(escape(atob(s)))); }
+  function esc(s) { return (s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+
+  function compress(file, maxSide = 1280, q = 0.82) {
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          res(cv.toDataURL('image/jpeg', q));
+        };
+        img.onerror = rej; img.src = fr.result;
+      };
+      fr.onerror = rej; fr.readAsDataURL(file);
+    });
+  }
+
+  document.getElementById('f-audio').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    const status = document.getElementById('audio-status');
+    if (!file) {
+      draftAudio = null;
+      status.textContent = 'MP3 / WAV / OGG • локально в архиве';
+      return;
+    }
+    if (file.size > MAX_AUDIO_MB * 1024 * 1024) {
+      toast(`Файл больше ${MAX_AUDIO_MB} МБ`);
+    }
+    const fr = new FileReader();
+    fr.onload = () => {
+      draftAudio = { name: file.name, type: file.type || 'audio/mpeg', dataUrl: fr.result };
+      status.textContent = `Выбран: ${file.name}`;
+    };
+    fr.readAsDataURL(file);
+  });
+
+  document.getElementById('f-photos').addEventListener('change', async (e) => {
+    for (const f of Array.from(e.target.files || [])) {
+      if (draftPhotos.length >= MAX_PHOTOS) { toast(`Максимум ${MAX_PHOTOS} фото`); break; }
+      draftPhotos.push({ src: await compress(f), caption: '' });
+    }
+    e.target.value = '';
+    renderThumbs();
+  });
+
+  function renderThumbs() {
+    const el = document.getElementById('thumbs');
+    document.getElementById('photo-count').textContent = `${draftPhotos.length} / ${MAX_PHOTOS}`;
+    el.innerHTML = '';
+    draftPhotos.forEach((p, i) => {
+      const d = document.createElement('div');
+      d.className = 'thumb';
+      d.innerHTML = `
+        <img src="${p.src}" alt="Фото ${i + 1}" />
+        <div class="p">
+          <input placeholder="Подпись к кадру..." value="${esc(p.caption)}" oninput="draftPhotos[${i}].caption = this.value" />
+          <div class="bar">
+            <button class="chip-btn" onclick="swapPhoto(${i}, -1)">↑</button>
+            <button class="chip-btn" onclick="swapPhoto(${i}, 1)">↓</button>
+            <button class="chip-btn" onclick="dropPhoto(${i})">✕</button>
+          </div>
+        </div>
+      `;
+      el.appendChild(d);
+    });
+  }
+  function swapPhoto(i, d) { const j = i + d; if (j >= 0 && j < draftPhotos.length) { [draftPhotos[i], draftPhotos[j]] = [draftPhotos[j], draftPhotos[i]]; renderThumbs(); } }
+  function dropPhoto(i) { draftPhotos.splice(i, 1); renderThumbs(); }
+
+  async function createCard() {
+    const code = document.getElementById('f-code').value.trim().toLowerCase();
+    const message = document.getElementById('f-message').value.trim();
+    if (!code) return toast('Укажите секретный код');
+    if (!message) return toast('Напишите поздравление');
+
+    const c = {
+      id: 'k_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      createdAt: Date.now(),
+      to: document.getElementById('f-to').value.trim() || 'Дорогой человек',
+      theme: document.getElementById('f-theme').value,
+      title: document.getElementById('f-title').value.trim() || 'С Днём Рождения',
+      message,
+      inviteKind: document.getElementById('f-invite-kind').value,
+      inviteText: document.getElementById('f-invite-text').value.trim(),
+      from: document.getElementById('f-from').value.trim(),
+      code,
+      hint: document.getElementById('f-hint').value.trim(),
+      photos: draftPhotos,
+      audio: draftAudio
+    };
+
+    const base = location.href.split('#')[0];
+    if (c.photos.length || c.audio) {
+      await dbPut(c);
+      shareUrl = `${base}#/card/local-${c.id}`;
+    } else {
+      shareUrl = `${base}#/card/pack-${enc(c)}`;
+    }
+    document.getElementById('share-url').textContent = shareUrl;
+    document.getElementById('share-box').style.display = 'block';
+    toast('Открытка собрана');
+  }
+
+  function copyShare() { if (shareUrl) navigator.clipboard?.writeText(shareUrl).then(() => toast('Скопировано')); }
+  function previewShare() { if (shareUrl) location.hash = '#' + shareUrl.split('#')[1]; }
+
+  async function renderArchive() {
+    const list = document.getElementById('archive-list');
+    const items = (await dbAll()).sort((a, b) => b.createdAt - a.createdAt);
+    if (!items.length) { list.innerHTML = '<div class="subtitle">Пока пусто.</div>'; return; }
+    list.innerHTML = '';
+    for (const c of items) {
+      const row = document.createElement('div');
+      row.className = 'archive-item';
+      row.innerHTML = `
+        <div>
+          <strong>${esc(c.to)} — ${esc(c.title)}</strong>
+          <small>${new Date(c.createdAt).toLocaleDateString('ru-RU')} • фото: ${(c.photos || []).length} • трек: ${c.audio ? esc(c.audio.name) : 'нет'}</small>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="nav-btn" onclick="go('#/card/local-${c.id}')">Открыть</button>
+          <button class="nav-btn" onclick="removeSaved('${c.id}')">Удалить</button>
+        </div>
+      `;
+      list.appendChild(row);
+    }
+  }
+  async function removeSaved(id) { await dbDel(id); toast('Удалено'); renderArchive(); }
+
+  function stopCardAudio(ms = 300) {
+    clearInterval(audioFade);
+    document.getElementById('topbar-audio').style.display = 'none';
+    if (!cardAudio) return;
+    const a = cardAudio;
+    const step = a.volume / Math.max(1, ms / 40);
+    audioFade = setInterval(() => {
+      if (a.volume - step > 0.02) a.volume -= step;
+      else { clearInterval(audioFade); a.pause(); a.currentTime = 0; }
+    }, 40);
+  }
+
+  function mountCardAudio(card) {
+    const bar = document.getElementById('card-audio-bar');
+    const btn = document.getElementById('card-audio-btn');
+    bar.style.display = 'flex';
+    const src = tempAudioUrl || card?.audio?.dataUrl || DEFAULT_CARD_AUDIO;
+    const label = tempAudioUrl ? '♪ Выбранный MP3' : (card?.audio?.name ? `♪ ${card.audio.name}` : '♪ Фоновый трек');
+    if (!src) {
+      document.getElementById('card-audio-label').textContent = '♪ Трек не задан — можно выбрать MP3';
+      btn.style.display = 'none';
+      document.getElementById('topbar-audio').style.display = 'none';
+      return;
+    }
+    playAudioSrc(src, label);
+  }
+
+  function pickCardAudio(input) {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (tempAudioUrl) URL.revokeObjectURL(tempAudioUrl);
+    tempAudioUrl = URL.createObjectURL(file);
+    playAudioSrc(tempAudioUrl, `♪ ${file.name}`);
+    input.value = '';
+  }
+
+  function playAudioSrc(src, label) {
+    stopCardAudio(120);
+    const bar = document.getElementById('card-audio-bar');
+    const btn = document.getElementById('card-audio-btn');
+    const top = document.getElementById('topbar-audio');
+    const topBtn = document.getElementById('topbar-audio-btn');
+    document.getElementById('card-audio-label').textContent = label;
+    bar.style.display = 'flex';
+    btn.style.display = 'inline-block';
+    top.style.display = 'flex';
+
+    cardAudio = new Audio(src);
+    cardAudio.loop = true;
+    cardAudio.volume = 0;
+    cardAudio.play().then(() => {
+      btn.textContent = 'Пауза';
+      topBtn.textContent = '♪ Пауза';
+      audioFade = setInterval(() => {
+        if (cardAudio.volume < 0.8) cardAudio.volume = Math.min(0.8, cardAudio.volume + 0.05);
+        else clearInterval(audioFade);
+      }, 80);
+    }).catch(() => {
+      btn.textContent = 'Включить';
+      topBtn.textContent = '♪ Включить';
+    });
+  }
+
+  function toggleCardAudio() {
+    if (!cardAudio) return;
+    const btn = document.getElementById('card-audio-btn');
+    const topBtn = document.getElementById('topbar-audio-btn');
+    if (cardAudio.paused) {
+      cardAudio.play().catch(() => {});
+      btn.textContent = 'Пауза';
+      topBtn.textContent = '♪ Пауза';
+    } else {
+      cardAudio.pause();
+      btn.textContent = 'Включить';
+      topBtn.textContent = '♪ Включить';
+    }
+  }
+
+  function go(h) { location.hash = h; }
+  function showScreen(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
+    document.querySelectorAll('.nav-btn[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === name));
+  }
+
+  async function route() {
+    const h = location.hash || '#/create';
+    if (h.startsWith('#/archive')) { stopCardAudio(250); applyTheme('gold'); showScreen('archive'); renderArchive(); return; }
+    if (h.startsWith('#/card/')) {
+      const tok = h.replace('#/card/', '');
+      let c = null;
+      if (tok.startsWith('local-')) c = await dbGet(tok.replace('local-', ''));
+      else if (tok.startsWith('pack-')) { try { c = dec(tok.replace('pack-', '')); } catch { c = null; } }
+      if (!c) { toast('Открытка не найдена'); return go('#/create'); }
+      cardData = c; applyTheme(c.theme); showScreen('view'); initLock(c); return;
+    }
+    stopCardAudio(250);
+    applyTheme(document.getElementById('f-theme').value);
+    showScreen('create');
+  }
+
+  function initLock(c) {
+    stopCardAudio(150);
+    document.getElementById('view-lock').style.display = 'block';
+    document.getElementById('view-envelope').style.display = 'none';
+    document.getElementById('view-story').style.display = 'none';
+    document.getElementById('lock-to').textContent = `Для: ${c.to}`;
+    document.getElementById('code-input').value = '';
+    document.getElementById('code-err').textContent = '';
+    const hb = document.getElementById('lock-hint');
+    if (c.hint) { hb.textContent = `Подсказка: ${c.hint}`; hb.style.display = 'block'; } else hb.style.display = 'none';
+  }
+
+  function unlock() {
+    const v = document.getElementById('code-input').value.trim().toLowerCase();
+    const err = document.getElementById('code-err');
+    if (v === cardData.code) {
+      err.textContent = '';
+      document.getElementById('view-lock').style.display = 'none';
+      document.getElementById('env-to').textContent = cardData.to;
+      document.getElementById('env-paper-title').textContent = cardData.title || 'Послание для вас';
+      document.getElementById('env').classList.remove('open');
+      document.getElementById('view-envelope').style.display = 'block';
+    } else {
+      err.textContent = 'Неверный код.';
+      const box = document.getElementById('view-lock');
+      box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+    }
+  }
+
+  function openEnvelope() {
+    const env = document.getElementById('env');
+    if (env.classList.contains('open')) return;
+    env.classList.add('open');
+    burst(160);
+    setTimeout(() => {
+      document.getElementById('view-envelope').style.display = 'none';
+      document.getElementById('view-story').style.display = 'block';
+      hydrateStory();
+      setStep(0);
+      mountCardAudio(cardData);
+    }, 1050);
+  }
+
+  function hydrateStory() {
+    photoCursor = 0;
+    const photos = cardData.photos || [];
+    if (photos.length) {
+      document.getElementById('s1-empty').style.display = 'none';
+      document.getElementById('s1-stage').style.display = 'block';
+      document.getElementById('s1-photo-nav').style.display = photos.length > 1 ? 'flex' : 'none';
+      renderPhoto();
+    } else {
+      document.getElementById('s1-empty').style.display = 'block';
+      document.getElementById('s1-stage').style.display = 'none';
+      document.getElementById('s1-photo-nav').style.display = 'none';
+    }
+    document.getElementById('s2-title').textContent = cardData.title;
+    document.getElementById('s2-message').textContent = cardData.message;
+    document.getElementById('s2-sig').textContent = cardData.from ? `— ${cardData.from}` : '— Анонимно';
+
+    const kinds = { invite: 'Приглашение', coupon: 'Персональный купон', wish: 'Капсула желания' };
+    document.getElementById('s3-kind').textContent = kinds[cardData.inviteKind] || 'Бонус';
+    document.getElementById('s3-heading').textContent = `Для ${cardData.to}`;
+    document.getElementById('s3-text').textContent = cardData.inviteText || 'Пусть этот день запомнится теплом и спокойствием.';
+    document.getElementById('reply-link').textContent = '';
+  }
+
+  function renderPhoto() {
+    const photos = cardData.photos || [];
+    const p = photos[photoCursor];
+    document.getElementById('s1-img').src = p.src;
+    document.getElementById('s1-cap').textContent = p.caption || 'Семейный кадр';
+    document.getElementById('s1-idx').textContent = `${photoCursor + 1} / ${photos.length}`;
+  }
+  function prevPhoto() { const n = (cardData.photos || []).length; if (n) { photoCursor = (photoCursor - 1 + n) % n; renderPhoto(); } }
+  function nextPhoto() { const n = (cardData.photos || []).length; if (n) { photoCursor = (photoCursor + 1) % n; renderPhoto(); } }
+
+  function setStep(i) {
+    stepCursor = Math.max(0, Math.min(3, i));
+    document.querySelectorAll('.step-panel').forEach((p, idx) => p.classList.toggle('active', idx === stepCursor));
+    document.querySelectorAll('#progress .seg').forEach((s, idx) => {
+      s.classList.toggle('done', idx < stepCursor);
+      s.classList.toggle('active', idx === stepCursor);
+    });
+    document.getElementById('step-counter').textContent = `Шаг ${stepCursor + 1} / 4`;
+    document.getElementById('btn-prev').disabled = stepCursor === 0;
+    document.getElementById('btn-next').style.display = stepCursor === 3 ? 'none' : 'inline-block';
+    if (stepCursor === 2) burst(150);
+  }
+  function prevStep() { setStep(stepCursor - 1); }
+  function nextStep() { setStep(stepCursor + 1); }
+
+  function buildReply() {
+    const txt = document.getElementById('reply-input').value.trim();
+    if (!txt) return toast('Напишите ответ');
+    const url = `${location.href.split('#')[0]}#/card/pack-${enc({
+      to: cardData.from || 'Отправитель',
+      theme: cardData.theme,
+      title: 'Анонимный ответ',
+      message: txt,
+      inviteKind: 'wish',
+      inviteText: 'Ответ доставлен в зашифрованной ссылке.',
+      from: 'Получатель',
+      code: '',
+      hint: '',
+      photos: []
+    })}`;
+    document.getElementById('reply-link').textContent = url;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    toast('Ссылка-ответ скопирована');
+  }
+
+  /* Фоновые звёздные частицы */
+  const starCanvas = document.getElementById('stars');
+  const sctx = starCanvas.getContext('2d');
+  let stars = [];
+  function initStars() {
+    starCanvas.width = innerWidth;
+    starCanvas.height = innerHeight;
+    const count = Math.min(140, Math.floor((innerWidth * innerHeight) / 9500));
+    stars = Array.from({ length: count }, () => ({
+      x: Math.random() * starCanvas.width,
+      y: Math.random() * starCanvas.height,
+      r: Math.random() * 1.6 + 0.4,
+      tw: Math.random() * Math.PI * 2,
+      sp: Math.random() * 0.025 + 0.008,
+      vy: Math.random() * 0.14 + 0.03
+    }));
+  }
+  function drawStars() {
+    sctx.clearRect(0, 0, starCanvas.width, starCanvas.height);
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent-soft').trim() || '#f7e6b7';
+    for (const st of stars) {
+      st.tw += st.sp;
+      st.y -= st.vy;
+      if (st.y < -4) { st.y = starCanvas.height + 4; st.x = Math.random() * starCanvas.width; }
+      const alpha = 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(st.tw));
+      sctx.globalAlpha = alpha;
+      sctx.fillStyle = accent;
+      sctx.beginPath();
+      sctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+      sctx.fill();
+    }
+    sctx.globalAlpha = 1;
+    requestAnimationFrame(drawStars);
+  }
+
+  /* Канвас-салют и конфетти */
+  const fx = document.getElementById('fx'), fctx = fx.getContext('2d');
+  let parts = [];
+  function resizeFx() {
+    fx.width = innerWidth;
+    fx.height = innerHeight;
+    initStars();
+  }
+  addEventListener('resize', resizeFx);
+  resizeFx();
+  drawStars();
+
+  function burst(count = 140) {
+    const pal = ['#f7e6b7', '#e2c275', '#ffffff', '#6ee7b7', '#f472b6'];
+    const wasEmpty = parts.length === 0;
+    for (let i = 0; i < count; i++) {
+      const isSpark = i % 4 === 0;
+      parts.push({
+        x: fx.width / 2 + (Math.random() - 0.5) * 60,
+        y: fx.height * 0.42,
+        vx: (Math.random() - 0.5) * 16,
+        vy: (Math.random() - 0.95) * 14,
+        s: isSpark ? Math.random() * 3 + 1.5 : Math.random() * 6 + 3,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.22,
+        spark: isSpark,
+        c: pal[Math.floor(Math.random() * pal.length)],
+        a: 1
+      });
+    }
+    if (wasEmpty) tickFx();
+  }
+  function tickFx() {
+    fctx.clearRect(0, 0, fx.width, fx.height);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += p.spark ? 0.14 : 0.27;
+      p.vx *= 0.992;
+      p.rot += p.vr;
+      p.a -= p.spark ? 0.018 : 0.012;
+      fctx.save();
+      fctx.globalAlpha = Math.max(p.a, 0);
+      fctx.translate(p.x, p.y);
+      fctx.rotate(p.rot);
+      fctx.fillStyle = p.c;
+      if (p.spark) {
+        fctx.beginPath();
+        fctx.arc(0, 0, p.s, 0, Math.PI * 2);
+        fctx.fill();
+      } else {
+        fctx.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.65);
+      }
+      fctx.restore();
+      if (p.a <= 0) parts.splice(i, 1);
+    }
+    if (parts.length) requestAnimationFrame(tickFx);
+  }
+
+  document.getElementById('f-theme').addEventListener('change', e => applyTheme(e.target.value));
+  document.getElementById('code-input').addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
+  addEventListener('hashchange', route);
+  route();
+</script>
+</body>
+</html>
